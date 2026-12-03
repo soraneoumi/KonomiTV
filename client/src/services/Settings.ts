@@ -120,6 +120,7 @@ export interface IServerSettings {
     };
     server: {
         port: number;
+        https: boolean;
         custom_https_certificate: string | null;
         custom_https_private_key: string | null;
     };
@@ -152,6 +153,7 @@ export const IServerSettingsDefault: IServerSettings = {
     },
     server: {
         port: 7000,
+        https: true,
         custom_https_certificate: null,
         custom_https_private_key: null,
     },

@@ -24,6 +24,7 @@ from pydantic import (
     ValidationInfo,
     confloat,
     field_validator,
+    model_validator,
 )
 from pydantic_core import Url
 
@@ -296,8 +297,18 @@ class _ServerSettingsGeneral(BaseModel):
 
 class _ServerSettingsServer(BaseModel):
     port: PositiveInt = 7000
+    https: bool = True
     custom_https_certificate: FilePath | None = None
     custom_https_private_key: FilePath | None = None
+
+    @model_validator(mode='after')
+    def validate_https(self) -> '_ServerSettingsServer':
+        # The certificate is used only by the HTTPS server, so setting it while that server is off is a mistake in the config.
+        if self.https is False and (self.custom_https_certificate is not None or self.custom_https_private_key is not None):
+            raise ValueError(
+                'server.https is false, so custom_https_certificate and custom_https_private_key must both be null.'
+            )
+        return self
 
     @field_validator('port')
     def validate_port(cls, port: int, info: ValidationInfo) -> int:

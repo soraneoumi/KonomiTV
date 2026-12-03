@@ -56,6 +56,12 @@ server:
     # デフォルトのリッスンポートは 7000 です。
     port: 7000
 
+    # Whether the port above is served over HTTPS by Akebi.
+    # Akebi fetches its certificate and a signature for every TLS handshake from the Akebi Keyless Server on the internet.
+    # Set false when a reverse proxy in front of KonomiTV already terminates TLS: the port then serves plain HTTP,
+    # Akebi is not started, and both custom_https_* settings below must stay null.
+    https: true
+
     # HTTPS リバースプロキシのカスタム HTTPS 証明書/秘密鍵ファイルへの絶対パス
     # 設定すると、Akebi Keyless Server の代わりに、カスタム HTTPS 証明書を使って HTTPS リバースプロキシを開始します。
     # カスタム HTTPS 証明書を有効化すると、https://192-168-x-xx.local.konomi.tv:7000/ の URL では KonomiTV にアクセスできなくなります。
