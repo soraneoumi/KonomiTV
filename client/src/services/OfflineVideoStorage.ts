@@ -333,8 +333,8 @@ export default class OfflineVideoStorage {
         return new Response(playlist, {headers: {'Content-Type': 'application/vnd.apple.mpegurl'}});
     }
 
-    /** 保存済み動画に付随する画像・JSON の URL を返す */
-    static getAssetURL(video: IOfflineVideo, assetName: 'thumbnail.webp' | 'thumbnail-tiled.webp' | 'channel-logo' | 'jikkyo.json'): string {
+    /** 保存済み動画に付随する画像の URL を返す */
+    static getAssetURL(video: IOfflineVideo, assetName: 'thumbnail.webp' | 'thumbnail-tiled.webp' | 'channel-logo'): string {
         return `${this.getGenerationBaseURL(video.video_id, video.generation_id)}/assets/${assetName}`;
     }
 

@@ -400,9 +400,6 @@ QUALITY: dict[QUALITY_TYPES, Quality] = {
     ),
 }
 
-# ニコニコ OAuth の Client ID
-NICONICO_OAUTH_CLIENT_ID = '4JTJdyBZLwMJwaI7'
-
 # JWT のエンコード/デコードに使うシークレットキー
 ## jwt_secret.dat がない場合は自動生成する
 JWT_SECRET_KEY_PATH = DATA_DIR / f'jwt_secret{TEST_SUFFIX}.dat'

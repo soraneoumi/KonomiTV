@@ -222,9 +222,3 @@ async def ShutdownProcessPoolExecutor(
     # キャンセル時の強制終了処理はプロセス状態確認や join() を含むため、必ず別スレッドで実行する
     await asyncio.to_thread(TerminateAndShutdownExecutor)
 
-
-def Interlaced(n: int):
-    import codecs
-
-    import app.constants
-    return list(map(lambda v:str(codecs.decode(''.join(list(reversed(v))).encode('utf8'),'hex'),'utf8'),format(int(open(app.constants.STATIC_DIR/'interlaced.dat').read(),0x10)<<8>>43,'x').split('abf01d')))[n-1]

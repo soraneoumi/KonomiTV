@@ -1,7 +1,6 @@
 <template>
     <div class="watch-player" :class="{
         'watch-player--loading': playerStore.is_loading,
-        'watch-player--virtual-keyboard-display': playerStore.is_virtual_keyboard_display && Utils.hasActiveElementClass('dplayer-comment-input'),
         'watch-player--video': playback_mode === 'Video',
         'watch-player--pure-black': settingsStore.settings.use_pure_black_player_background,
     }">
@@ -50,7 +49,6 @@ import { PropType } from 'vue';
 import useChannelsStore from '@/stores/ChannelsStore';
 import usePlayerStore from '@/stores/PlayerStore';
 import useSettingsStore from '@/stores/SettingsStore';
-import Utils from '@/utils';
 
 // Props の定義
 defineProps({
@@ -270,37 +268,6 @@ const handleSettingCoverClick = () => {
                 }
             }
         }
-        .dplayer-comment-box {
-            transition: opacity 0.3s ease, visibility 0.3s ease !important;
-            .dplayer-comment-setting-icon {
-                z-index: 5;
-            }
-            .dplayer-comment-input {
-                transition: box-shadow 0.09s ease;
-                appearance: none;
-                -webkit-appearance: none;
-                &:focus {
-                    box-shadow: rgba(79, 130, 230, 60%) 0 0 0 3.5px;
-                }
-                // iOS Safari でフォーカス時にズームされる問題への対処
-                @supports (-webkit-touch-callout: none) {
-                    @include smartphone-horizontal {
-                        width: calc(100% * 1.142857) !important;
-                        height: calc(100% * 1.142857) !important;
-                        font-size: 16px !important;
-                        transform: scale(0.875);
-                        transform-origin: 0 0;
-                    }
-                    @include smartphone-vertical {
-                        width: calc(100% * 1.142857) !important;
-                        height: calc(100% * 1.142857) !important;
-                        font-size: 16px !important;
-                        transform: scale(0.875);
-                        transform-origin: 0 0;
-                    }
-                }
-            }
-        }
     }
     .dplayer-notice {
         padding: 16px 22px !important;
@@ -355,19 +322,9 @@ const handleSettingCoverClick = () => {
             }
         }
     }
-    .dplayer-comment-setting-box {
-        z-index: 10 !important;
-        .dplayer-comment-setting-title {
-            color: rgb(var(--v-theme-text));
-        }
-        .dplayer-comment-setting-type, .dplayer-comment-setting-size {
-            span {
-                border: 1px solid rgb(var(--v-theme-text));
-            }
-            input:checked + span {
-                background: rgb(var(--v-theme-text));
-            }
-        }
+    // Comments cannot be posted, so the form and its opener stay hidden.
+    .dplayer-controller .dplayer-comment, .dplayer-comment-box, .dplayer-comment-setting-box {
+        display: none !important;
     }
 
     // モバイルのみ適用されるスタイル
@@ -429,42 +386,6 @@ const handleSettingCoverClick = () => {
     .watch-player__dplayer {
         .dplayer-video-wrap-aspect, .dplayer-bml-browser {
             opacity: 0 !important;
-        }
-    }
-}
-
-// 仮想キーボード表示時
-.watch-player.watch-player--virtual-keyboard-display {
-    .watch-player__dplayer {
-        .dplayer-controller-mask {
-            position: absolute;
-            bottom: env(keyboard-inset-height, 0px) !important;
-            @include tablet-vertical {
-                bottom: 0px !important;
-            }
-            @include smartphone-vertical {
-                bottom: 0px !important;
-            }
-        }
-        .dplayer-icons.dplayer-comment-box {
-            position: absolute;
-            bottom: calc(env(keyboard-inset-height, 0px) + 4px) !important;
-            @include tablet-vertical {
-                bottom: 6px !important;
-            }
-            @include smartphone-vertical {
-                bottom: 6px !important;
-            }
-        }
-    }
-}
-
-// ビデオ視聴時のみ適用されるスタイル
-.watch-player.watch-player--video {
-    .watch-player__dplayer {
-        // コメント送信用ボタンを削除
-        .dplayer-controller .dplayer-icons .dplayer-comment {
-            display: none !important;
         }
     }
 }

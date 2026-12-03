@@ -44,13 +44,6 @@
                 </div>
                 <div class="account-register__feature">
                     <div class="account-feature">
-                        <Icon class="account-feature__icon" icon="bi:chat-left-text-fill" />
-                        <div class="account-feature__info">
-                            <span class="account-feature__info-heading">ニコニコ実況にコメントする</span>
-                            <span class="account-feature__info-text">テレビを見ながらニコニコ実況にコメントできます。別途、ニコニコアカウントとの連携が必要です。</span>
-                        </div>
-                    </div>
-                    <div class="account-feature">
                         <Icon class="account-feature__icon" icon="fa-brands:twitter" />
                         <div class="account-feature__info">
                             <span class="account-feature__info-heading">Twitter 連携機能</span>

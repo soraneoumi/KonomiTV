@@ -86,10 +86,6 @@ export interface ILiveChannelsList {
 export interface IJikkyoSessionInfo {
     // Whether niconico has a jikkyo channel for this channel; the comment stream is refused otherwise
     is_available: boolean;
-    // The logged-in user's own nicolive watch session (single-use), used only to post comments
-    nicolive_watch_session_url: string | null;
-    // Why the URL could not be obtained for a user with a linked niconico account
-    nicolive_watch_session_error: string | null;
 }
 
 
@@ -138,19 +134,16 @@ class Channels {
     /**
      * 指定されたチャンネルに対応するニコニコ実況のセッション情報を取得する
      * @param channel_id チャンネル ID (id or display_channel_id)
-     * @param show_error whether a failed request shows an error; retries pass false so that they stay silent for the viewer
      * @return ニコニコ実況のセッション情報
      */
-    static async fetchJikkyoSessionInfo(channel_id: string, show_error: boolean = true): Promise<IJikkyoSessionInfo | null> {
+    static async fetchJikkyoSessionInfo(channel_id: string): Promise<IJikkyoSessionInfo | null> {
 
         // API リクエストを実行
         const response = await APIClient.get<IJikkyoSessionInfo>(`/channels/${channel_id}/jikkyo`);
 
         // エラー処理
         if (response.type === 'error') {
-            if (show_error === true) {
-                APIClient.showGenericError(response, 'ニコニコ実況の情報を取得できませんでした。');
-            }
+            APIClient.showGenericError(response, 'ニコニコ実況の情報を取得できませんでした。');
             return null;
         }
 

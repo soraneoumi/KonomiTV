@@ -8,9 +8,6 @@ export interface IUser {
     id: number;
     name: string;
     is_admin: boolean;
-    niconico_user_id: number | null;
-    niconico_user_name: string | null;
-    niconico_user_premium: boolean | null;
     twitter_accounts: ITwitterAccount[];
     bluesky_accounts: IBlueskyAccount[];
     account_links: IAccountLink[];

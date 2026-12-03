@@ -46,17 +46,9 @@ export type PlayerEvents = {
         is_initial_comments: boolean;  // 初期コメントかどうか
         comments: ICommentData[];  // コメントデータのリスト
     }
-    // ライブ視聴: LiveCommentManager からコメントを送信したことを通知する
-    CommentSendCompleted: {
-        comment: ICommentData;  // 送信したコメントデータ (を整形したもの)
-    }
     // 録画再生時: 再生位置が変更されたことを通知する
     PlaybackPositionChanged: {
         playback_position: number;  // 再生位置 (秒)
-    }
-    // 録画再生時: UI コンポーネントからプレイヤーに指定秒数へのシークを要求する
-    SeekRequest: {
-        playback_position: number;  // シーク先の再生位置 (秒)
     }
 };
 
@@ -171,10 +163,6 @@ const usePlayerStore = defineStore('player', {
         // ライブ視聴: ニコニコ実況への接続に失敗した際のエラーメッセージ
         // null のとき、エラーは発生していないとみなす
         live_comment_init_failed_message: null as string | null,
-
-        // ビデオ視聴: 過去ログコメントへの取得に失敗した際のエラーメッセージ
-        // null のとき、エラーは発生していないとみなす
-        video_comment_init_failed_message: null as string | null,
 
         // Twitter パネルコンポーネントで利用する、ツイート添付候補のキャプチャのリスト
         // UI 上と KeyboardShortcutManager の両方から操作する必要があるため PlayerStore に持たせている

@@ -301,33 +301,6 @@ export default class OfflineVideos {
                     }
                 }));
 
-                // 実況 API は応答が遅くなりがちで、保存開始自体はコメントがなくても問題ないため、動画転送の登録を待たせない
-                void (async () => {
-                    const jikkyoSource = `${Utils.api_base_url}/videos/${programSnapshot.id}/jikkyo`;
-                    const jikkyoDestination = `${generationBaseURL}/assets/jikkyo.json`;
-                    try {
-                        const assetResponse = await fetch(jikkyoSource);
-                        if (assetResponse.ok !== true) return;
-
-                        // キャンセルや失敗で世代が破棄された後の到着分を CacheStorage へ書き込まない
-                        const latestJob = await OfflineVideoStorage.getJob(job.job_id);
-                        if (latestJob === null || latestJob.generation_id !== generationID ||
-                        ['Failed', 'Cancelled'].includes(latestJob.state)) {
-                            return;
-                        }
-                        await cache.put(jikkyoDestination, assetResponse);
-
-                        // 状態確認と書き込みの間に終了した場合は、遅れて到着した実況データまで同じ失敗処理で回収する
-                        const jobAfterWrite = await OfflineVideoStorage.getJob(job.job_id);
-                        if (jobAfterWrite === null || jobAfterWrite.generation_id !== generationID ||
-                            ['Failed', 'Cancelled'].includes(jobAfterWrite.state)) {
-                            await cache.delete(jikkyoDestination);
-                        }
-                    } catch (error) {
-                        console.warn('[OfflineVideos] Failed to cache an optional offline asset:', error);
-                    }
-                })();
-
                 // 付随データの取得中にも別画面からキャンセルできるため、実際の動画転送を登録する直前に最新状態を確認する
                 if (await OfflineVideoStorage.updateActiveJob(job) === false) {
                     throw new Error('オフライン保存はキャンセルされました。');
@@ -929,12 +902,12 @@ export default class OfflineVideos {
     }
 
     /**
-     * 保存済み動画に付随する画像・JSON の URLを返す。
+     * 保存済み動画に付随する画像の URL を返す。
      * @param video 保存済み動画
      * @param assetName 付随データ名
      * @returns Service Worker が配信する付随データ URL
      */
-    static getAssetURL(video: IOfflineVideo, assetName: 'thumbnail.webp' | 'thumbnail-tiled.webp' | 'channel-logo' | 'jikkyo.json'): string {
+    static getAssetURL(video: IOfflineVideo, assetName: 'thumbnail.webp' | 'thumbnail-tiled.webp' | 'channel-logo'): string {
         return OfflineVideoStorage.getAssetURL(video, assetName);
     }
 

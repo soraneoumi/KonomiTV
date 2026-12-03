@@ -106,9 +106,6 @@ const LIVE_SHORTCUT_LIST: IShortcutList = {
                 { name: 'コメントの表示切り替え', keys: [{name: 'D', icon: false}] },
                 { name: '映像をキャプチャする', keys: [{name: 'C', icon: false}] },
                 { name: '映像をコメントを付けてキャプチャする', keys: [{name: 'V', icon: false}] },
-                { name: 'コメント入力フォームにフォーカスする', keys: [{name: 'M', icon: false}] },
-                { name: 'コメント入力フォームを閉じる', keys: [{name: Utils.CtrlOrCmd(), icon: false}, {name: 'M', icon: false}] },
-                { name: 'コメントを送信する', keys: [{name: 'コメント入力フォームを表示', icon: false}, {name: 'Enter', icon: false}] },
             ]
         },
     ],

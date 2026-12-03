@@ -278,9 +278,6 @@ class User(PydanticModel):
     id: int
     name: str
     is_admin: bool
-    niconico_user_id: int | None
-    niconico_user_name: str | None
-    niconico_user_premium: bool | None
     twitter_accounts: list[TwitterAccount]  # 追加カラム
     bluesky_accounts: list[BlueskyAccount]  # 追加カラム
     account_links: list[AccountLink]  # 追加カラム
@@ -770,26 +767,6 @@ class DataBroadcastingInternetStatus(BaseModel):
 class JikkyoSessionInfo(BaseModel):
     # niconico has a jikkyo channel for this channel
     is_available: bool
-    # the logged-in user's own watch session, used only to post comments
-    nicolive_watch_session_url: str | None
-    # why that URL could not be obtained for a user who has a linked account
-    nicolive_watch_session_error: str | None
-
-class JikkyoComment(BaseModel):
-    time: float
-    type: Literal['top', 'right', 'bottom']
-    size: Literal['big', 'medium', 'small']
-    color: str
-    author: str
-    text: str
-
-class JikkyoComments(BaseModel):
-    is_success: bool
-    comments: list[JikkyoComment]
-    detail: str
-
-class ThirdpartyAuthURL(BaseModel):
-    authorization_url: str
 
 # ***** Twitter 連携 *****
 
@@ -870,7 +847,6 @@ class MaintenanceTaskStatus(BaseModel):
 
 class VersionInformation(BaseModel):
     version: str
-    latest_version: str | None
     environment: Literal['Windows', 'Linux', 'Linux-Docker', 'Linux-ARM']
     backend: Literal['EDCB', 'Mirakurun']
     encoder: Literal['FFmpeg', 'QSVEncC', 'NVEncC', 'VCEEncC', 'rkmppenc']

@@ -92,12 +92,9 @@
                         href="https://github.com/tsukumijima/KonomiTV" target="_blank"
                         :class="{
                             'navigation__link--develop-version': versionStore.is_client_develop_version,
-                            'navigation__link--highlight': versionStore.is_update_available,
                             'navigation__link--icon-only': iconOnly,
                         }"
-                        v-ftooltip.right="iconOnly ?
-                            (versionStore.is_update_available ? `アップデートがあります (version ${versionStore.latest_version})` : `version ${versionStore.client_version}`) :
-                            (versionStore.is_update_available ? `アップデートがあります (version ${versionStore.latest_version})` : '')">
+                        v-ftooltip.right="iconOnly ? `version ${versionStore.client_version}` : ''">
                         <Icon class="navigation__link-icon" icon="fluent:info-16-regular" width="26px" />
                         <span v-if="!iconOnly" class="navigation__link-text">version {{versionStore.client_version}}</span>
                     </a>
@@ -259,9 +256,6 @@ export default defineComponent({
                     &:hover {
                         background: #5b2d3c;
                     }
-                }
-                &--highlight {
-                    color: rgb(var(--v-theme-secondary-lighten-1));
                 }
                 &--develop-version {
                     font-size: 15px;

@@ -1,7 +1,7 @@
 
 import APIClient from  '@/services/APIClient';
 import { IChannel } from '@/services/Channels';
-import Utils, { CommentUtils } from '@/utils';
+import Utils from '@/utils';
 
 /** ソート順序を表す型 (desc / asc は番組の開始時刻順、file_path_asc / file_path_desc は録画ファイルのパスの自然順) */
 export type SortOrder = 'desc' | 'asc' | 'file_path_asc' | 'file_path_desc';
@@ -171,23 +171,6 @@ export interface IRecordedPrograms {
     recorded_programs: IRecordedProgram[];
 }
 
-/** 過去ログコメントを表すインターフェース */
-export interface IJikkyoComment {
-    time: number;
-    type: 'top' | 'right' | 'bottom';
-    size: 'big' | 'medium' | 'small';
-    color: string;
-    author: string;
-    text: string;
-}
-
-/** 過去ログコメントのリストを表すインターフェース */
-export interface IJikkyoComments {
-    is_success: boolean;
-    comments: IJikkyoComment[];
-    detail: string;
-}
-
 
 class Videos {
 
@@ -268,34 +251,6 @@ class Videos {
             return null;
         }
 
-        return response.data;
-    }
-
-
-    /**
-     * 録画番組の放送中に投稿されたニコニコ実況の過去ログコメントを取得する
-     * @param video_id 録画番組の ID
-     * @returns 過去ログコメントのリスト
-     */
-    static async fetchVideoJikkyoComments(video_id: number): Promise<IJikkyoComments> {
-
-        // API リクエストを実行
-        const response = await APIClient.get<IJikkyoComments>(`/videos/${video_id}/jikkyo`);
-
-        // エラー処理
-        if (response.type === 'error') {
-            APIClient.showGenericError(response, '過去ログコメントを取得できませんでした。');
-            return {
-                is_success: false,
-                comments: [],
-                detail: '過去ログコメントを取得できませんでした。',
-            };
-        }
-
-        // ミュート対象のコメントを除外して返す
-        response.data.comments = response.data.comments.filter((comment) => {
-            return CommentUtils.isMutedComment(comment.text, comment.author, comment.color, comment.type, comment.size) === false;
-        });
         return response.data;
     }
 

@@ -115,18 +115,6 @@ export default defineComponent({
         .dplayer-controller-mask, .dplayer-controller {
             opacity: 1 !important;
             visibility: visible !important;
-            .dplayer-comment-box {
-                left: calc(68px + 20px);
-                @include tablet-vertical {
-                    left: calc(0px + 16px);
-                }
-                @include smartphone-horizontal {
-                    left: calc(0px + 16px);
-                }
-                @include smartphone-vertical {
-                    left: calc(0px + 16px);
-                }
-            }
         }
         .dplayer-notice {
             left: calc(68px + 30px);
@@ -147,18 +135,6 @@ export default defineComponent({
             top: 82px;
             left: calc(68px + 30px);
             @include tablet-horizontal {
-                left: calc(0px + 16px);
-            }
-            @include smartphone-horizontal {
-                left: calc(0px + 16px);
-            }
-            @include smartphone-vertical {
-                left: calc(0px + 16px);
-            }
-        }
-        .dplayer-comment-setting-box {
-            left: calc(68px + 20px);
-            @include tablet-vertical {
                 left: calc(0px + 16px);
             }
             @include smartphone-horizontal {
@@ -226,18 +202,6 @@ export default defineComponent({
             }
             @include smartphone-vertical {
                 padding-left: 16px !important;
-            }
-        }
-        .dplayer-comment-box, .dplayer-comment-setting-box {
-            left: 20px !important;
-            @include tablet-vertical {
-                left: 16px !important;
-            }
-            @include smartphone-horizontal {
-                left: 16px !important;
-            }
-            @include smartphone-vertical {
-                left: 16px !important;
             }
         }
     }

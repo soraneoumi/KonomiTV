@@ -53,6 +53,9 @@ export default defineComponent({
 
             // setTimeout の ID (beforeUnmount でクリアするために保持)
             update_time_timer_id: 0 as ReturnType<typeof setTimeout> | number,
+
+            // The player store outlives this component, so its handler is kept to remove exactly this one on unmount.
+            playback_position_listener: null as ((event: {playback_position: number}) => void) | null,
         };
     },
     computed: {
@@ -112,16 +115,21 @@ export default defineComponent({
         }, 1000);
 
         // 録画再生時: 再生位置が変更されたときに playback_position を更新
-        this.playerStore.event_emitter.on('PlaybackPositionChanged', (event) => {
+        this.playback_position_listener = (event) => {
             this.playback_position = event.playback_position;
             // シーク時は即座に表示を更新
             if (this.is_showing_original_broadcast_time === true) {
                 this.time = this.formatTime(this.getOriginalBroadcastTime());
             }
-        });
+        };
+        this.playerStore.event_emitter.on('PlaybackPositionChanged', this.playback_position_listener);
     },
     beforeUnmount() {
         clearTimeout(this.update_time_timer_id);
+        if (this.playback_position_listener !== null) {
+            this.playerStore.event_emitter.off('PlaybackPositionChanged', this.playback_position_listener);
+            this.playback_position_listener = null;
+        }
     },
 });
 

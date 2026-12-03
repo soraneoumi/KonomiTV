@@ -113,7 +113,6 @@ export interface ILocalClientSettings extends IClientSettings {
     connect_to_niconico_jikkyo: boolean;
     comment_speed_rate: number;
     comment_font_size: number;
-    close_comment_form_after_sending: boolean;
     mute_vulgar_comments: boolean;
     mute_abusive_discriminatory_prejudiced_comments: boolean;
     mute_big_size_comments: boolean;
@@ -314,8 +313,6 @@ export const ILocalClientSettingsDefault: ILocalClientSettings = {
     comment_speed_rate: 1,
     // コメントのフォントサイズ (Default: 34px)
     comment_font_size: 34,
-    // コメント送信後にコメント入力フォームを閉じる (Default: オン)
-    close_comment_form_after_sending: true,
 
     // ***** 設定 → ニコニコ実況 (ミュート設定) *****
 
@@ -421,7 +418,6 @@ export const SYNCABLE_SETTINGS_KEYS: (keyof IClientSettings)[] = [
     'connect_to_niconico_jikkyo',
     'comment_speed_rate',
     'comment_font_size',
-    'close_comment_form_after_sending',
     'mute_vulgar_comments',
     'mute_abusive_discriminatory_prejudiced_comments',
     'mute_big_size_comments',

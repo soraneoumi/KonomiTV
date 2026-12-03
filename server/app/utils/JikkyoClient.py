@@ -4,20 +4,10 @@
 from __future__ import annotations
 
 import json
-import re
-from datetime import datetime
-from typing import Any, ClassVar, Literal, NotRequired, TypedDict
+from typing import Any, ClassVar
 
-import httpx2 as httpx
-
-from app import logging, schemas
-from app.constants import API_REQUEST_HEADERS, HTTPX_CLIENT, JIKKYO_CHANNELS_PATH
-from app.models.User import User
-from app.utils.NicoliveCommentStream import (
-    NAMED_COLOR_CODES,
-    FetchNicoliveProgram,
-    NicoliveUnavailable,
-)
+from app import schemas
+from app.constants import JIKKYO_CHANNELS_PATH
 
 
 class JikkyoClient:
@@ -30,7 +20,7 @@ class JikkyoClient:
 
     # 旧来の実況チャンネル ID とニコニコチャンネル ID のマッピング
     ## 現在アクティブ (実況可能) なニコニコ実況チャンネルがここに記載されている
-    ## A channel mapped to None has no niconico channel, so it has past-log comments only
+    ## A channel mapped to None has no niconico channel, so it has no live comments
     JIKKYO_CHANNEL_ID_MAP: ClassVar[dict[str, str | None]] = {
         'jk1': 'ch2646436',
         'jk2': 'ch2646437',
@@ -67,23 +57,6 @@ class JikkyoClient:
         'jk333': None,
     }
 
-    # ニコニコの色指定と 16 進数カラーコードのマッピング
-    COLOR_CODE_MAP: ClassVar[dict[str, str]] = {
-        **NAMED_COLOR_CODES,
-        # Older names of the second set of colours, still found in past-log comments
-        'niconicowhite': NAMED_COLOR_CODES['white2'],
-        'truered': NAMED_COLOR_CODES['red2'],
-        'passionorange': NAMED_COLOR_CODES['orange2'],
-        'madyellow': NAMED_COLOR_CODES['yellow2'],
-        'elementalgreen': NAMED_COLOR_CODES['green2'],
-        'marineblue': NAMED_COLOR_CODES['blue2'],
-        'nobleviolet': NAMED_COLOR_CODES['purple2'],
-    }
-
-    # ニコ生の特殊コマンド付きコメントのフィルタ正規表現
-    SPECIAL_COMMAND_COMMENT_PATTERN: ClassVar[re.Pattern[str]] = re.compile(r'^/[a-z][a-z0-9_-]*(?:\s|$)')
-
-
     def __init__(self, network_id: int, service_id: int) -> None:
         """
         ニコニコ実況クライアントを初期化する
@@ -100,7 +73,6 @@ class JikkyoClient:
         self.jikkyo_id: str | None = self.__getJikkyoChannelID()
 
         # 実況チャンネル ID に対応するニコニコチャンネル ID を取得する
-        # A jikkyo channel without a niconico channel has past-log comments only
         if (self.jikkyo_id in JikkyoClient.JIKKYO_CHANNEL_ID_MAP) and \
            (JikkyoClient.JIKKYO_CHANNEL_ID_MAP[self.jikkyo_id] is not None):
             self.nicochannel_id: str | None = JikkyoClient.JIKKYO_CHANNEL_ID_MAP[self.jikkyo_id]
@@ -172,15 +144,10 @@ class JikkyoClient:
         return None
 
 
-    async def fetchSessionInfo(self, current_user: User | None) -> schemas.JikkyoSessionInfo:
+    def fetchSessionInfo(self) -> schemas.JikkyoSessionInfo:
         """
-        Tell the browser whether live comments exist for this channel and, for a user with a linked
-        niconico account, give it that user's own watch session so it can post comments.
-        Comments are received through the server's relay (NicoliveCommentStream) in every case; the
-        user's watch session is only needed to post, because niconico requires a logged-in session for it.
-
-        Args:
-            current_user (User | None): ログイン中のユーザーのモデルオブジェクト
+        Tell the browser whether live comments exist for this channel.
+        Comments are received through the server's relay (NicoliveCommentStream), so this needs no request to niconico.
 
         Returns:
             schemas.JikkyoSessionInfo: ニコニコ実況のセッション情報
@@ -188,335 +155,4 @@ class JikkyoClient:
 
         # ネットワーク ID + サービス ID に対応するニコニコ実況チャンネルがない場合
         ## 実況チャンネルが昔から存在しない CS や、2020年12月のニコニコ実況リニューアルで廃止された BS スカパーのチャンネルなどが該当
-        if self.nicochannel_id is None:
-            return schemas.JikkyoSessionInfo(
-                is_available = False,
-                nicolive_watch_session_url = None,
-                nicolive_watch_session_error = None,
-            )
-
-        # Without a linked account there is nothing to post with, so only the relay is used
-        if current_user is None or not all([
-            current_user.niconico_user_id,
-            current_user.niconico_user_name,
-            current_user.niconico_access_token,
-            current_user.niconico_refresh_token,
-        ]):
-            return schemas.JikkyoSessionInfo(
-                is_available = True,
-                nicolive_watch_session_url = None,
-                nicolive_watch_session_error = None,
-            )
-
-        # 実況チャンネル ID に対応するニコニコチャンネルで現在放送中のニコニコ生放送番組の ID を取得する
-        try:
-            nicolive_program = await FetchNicoliveProgram(self.nicochannel_id)
-        except NicoliveUnavailable as ex:
-            logging.warning(f'[fetchSessionInfo][{self.nicochannel_id}] Failed to get currently broadcasting nicolive program id. ({ex.detail})')
-            return schemas.JikkyoSessionInfo(
-                is_available = True,
-                nicolive_watch_session_url = None,
-                nicolive_watch_session_error = ex.detail,
-            )
-
-        try:
-            # 視聴セッションの WebSocket URL を取得する
-            ## レスポンスで取得できる WebSocket に接続すると、ログイン中のユーザーに紐づくニコニコアカウントでコメントできる
-            wsendpoint_api_url = (
-                'https://api.live2.nicovideo.jp/api/v1/wsendpoint?'
-                f'nicoliveProgramId={nicolive_program.program_id}&userId={current_user.niconico_user_id}'
-            )
-
-            async def get_session():  # 使い回せるように関数化
-                async with HTTPX_CLIENT() as client:
-                    return await client.get(
-                        url = wsendpoint_api_url,
-                        headers = {**API_REQUEST_HEADERS, 'Authorization': f'Bearer {current_user.niconico_access_token}'},
-                    )
-            wsendpoint_api_response = await get_session()
-
-            # ステータスコードが 401 (Unauthorized)
-            ## アクセストークンの有効期限が切れているため、リフレッシュトークンでアクセストークンを更新してからやり直す
-            if wsendpoint_api_response.status_code == 401:
-                try:
-                    await current_user.refreshNiconicoAccessToken()
-                except Exception as ex:
-                    # アクセストークンのリフレッシュに失敗した
-                    logging.warning(f'[fetchSessionInfo][{self.nicochannel_id}] Failed to refresh niconico access token. ({ex.args[0]})')
-                    return schemas.JikkyoSessionInfo(
-                        is_available = True,
-                        nicolive_watch_session_url = None,
-                        nicolive_watch_session_error = ex.args[0],
-                    )
-                wsendpoint_api_response = await get_session()
-
-            # ステータスコードが 200 以外
-            if wsendpoint_api_response.status_code != 200:
-                error_code = ''
-                try:
-                    error_code = f' ({wsendpoint_api_response.json()["meta"]["errorCode"]})'
-                except Exception:
-                    pass
-                logging.warning(f'[fetchSessionInfo][{self.nicochannel_id}] Failed to get nicolive watch session url. '
-                              f'({wsendpoint_api_response.status_code}{error_code})')
-                return schemas.JikkyoSessionInfo(
-                    is_available = True,
-                    nicolive_watch_session_url = None,
-                    nicolive_watch_session_error = (
-                        '現在、ニコニコ生放送でエラーが発生しています。'
-                        f'(HTTP Error {wsendpoint_api_response.status_code}{error_code})'
-                    ),
-                )
-
-        # 接続エラー（サーバー再起動やタイムアウトなど）
-        except (httpx.NetworkError, httpx.TimeoutException):
-            logging.warning(f'[fetchSessionInfo][{self.nicochannel_id}] Failed to connect to nicolive.')
-            return schemas.JikkyoSessionInfo(
-                is_available = True,
-                nicolive_watch_session_url = None,
-                nicolive_watch_session_error = 'ニコニコ生放送に接続できませんでした。ニコニコで障害が発生している可能性があります。',
-            )
-
-        return schemas.JikkyoSessionInfo(
-            is_available = True,
-            nicolive_watch_session_url = wsendpoint_api_response.json()['data']['url'],
-            nicolive_watch_session_error = None,
-        )
-
-
-    async def fetchJikkyoComments(self, recording_start_time: datetime, recording_end_time: datetime) -> schemas.JikkyoComments:
-        """
-        ニコニコ実況 過去ログ API から過去ログコメントを取得し、DPlayer が受け付けるコメント形式に変換して返す
-        何らかの理由で取得できなかった場合は is_success が False になる
-
-        Args:
-            recording_start_time (datetime): 録画開始時刻
-            recording_end_time (datetime): 録画終了時刻
-
-        Returns:
-            schemas.JikkyoComments: 過去ログコメントのリスト
-        """
-
-        # ニコニコ実況 過去ログ API から過去ログコメントを取得する
-        ## 30秒応答がなかったらタイムアウト (レスポンスが結構重めなので場合によっては時間がかかることがある)
-        try:
-            start_time = int(recording_start_time.timestamp())
-            end_time = int(recording_end_time.timestamp())
-            kakolog_api_url = f'https://jikkyo.tsukumijima.net/api/kakolog/{self.jikkyo_id}?starttime={start_time}&endtime={end_time}&format=json'
-            async with HTTPX_CLIENT() as client:
-                kakolog_api_response = await client.get(kakolog_api_url, timeout=30)
-        except (httpx.NetworkError, httpx.TimeoutException):  # 接続エラー（サーバー再起動やタイムアウトなど）
-            return schemas.JikkyoComments(
-                is_success = False,
-                comments = [],
-                detail = '過去ログ API に接続できませんでした。過去ログ API で障害が発生している可能性があります。',
-            )
-
-        # ステータスコードが 200 以外
-        if kakolog_api_response.status_code != 200:
-            if kakolog_api_response.status_code == 500:
-                return schemas.JikkyoComments(
-                    is_success = False,
-                    comments = [],
-                    detail = '過去ログ API でサーバーエラーが発生しました。過去ログ API に不具合がある可能性があります。(HTTP Error 500)',
-                )
-            elif kakolog_api_response.status_code == 503:
-                return schemas.JikkyoComments(
-                    is_success = False,
-                    comments = [],
-                    detail = '現在、過去ログ API は一時的に利用できなくなっています。(HTTP Error 503)',
-                )
-            else:
-                return schemas.JikkyoComments(
-                    is_success = False,
-                    comments = [],
-                    detail = f'現在、過去ログ API でエラーが発生しています。(HTTP Error {kakolog_api_response.status_code})',
-                )
-
-        # JSON をデコード
-        # エラーが入っていた場合はそのエラーを返す
-        kakolog_api_response_json = kakolog_api_response.json()
-        if 'error' in kakolog_api_response_json:
-            return schemas.JikkyoComments(
-                is_success = False,
-                comments = [],
-                detail = kakolog_api_response_json["error"],
-            )
-
-        class Chat(TypedDict):
-            thread: str
-            no: str
-            vpos: str
-            date: str
-            date_usec: NotRequired[str]
-            user_id: NotRequired[str]
-            mail: NotRequired[str]
-            premium: NotRequired[str]
-            anonymity: NotRequired[str]
-            deleted: NotRequired[str]
-            content: NotRequired[str]
-
-        class Packet(TypedDict):
-            chat: Chat
-
-        # 過去ログコメントを取得
-        # 過去ログコメントが1つもない場合はエラーを返す
-        raw_jikkyo_comments: list[Packet] = kakolog_api_response_json['packet']
-        if len(raw_jikkyo_comments) == 0:
-            return schemas.JikkyoComments(
-                is_success = False,
-                comments = [],
-                detail = 'この録画番組の過去ログコメントは存在しないか、現在取得中です。',
-            )
-
-        # 取得した過去ログコメントを随時整形
-        jikkyo_comments: list[schemas.JikkyoComment] = []
-        for raw_jikkyo_comment in raw_jikkyo_comments:
-
-            # コメントデータが不正な場合はスキップ
-            comment = raw_jikkyo_comment['chat'].get('content')
-            if type(comment) is not str or comment == '':
-                continue
-
-            # 削除されているコメントを除外
-            if raw_jikkyo_comment['chat'].get('deleted') == '1':
-                continue
-
-            # 運営コメントは今のところ全て弾く
-            if self.isSpecialCommandComment(comment, raw_jikkyo_comment['chat'].get('premium')):
-                continue
-
-            # コメントコマンドをパース
-            color, position, size = self.parseCommentCommand(raw_jikkyo_comment['chat'].get('mail'))
-
-            # コメント投稿日時 (秒単位) を算出
-            chat_date = float(raw_jikkyo_comment['chat']['date'])
-            chat_date_usec = int(raw_jikkyo_comment['chat'].get('date_usec', 0))
-            comment_time: float = int(chat_date - start_time) + chat_date_usec / 1000000
-
-            # コメントデータを整形して追加
-            jikkyo_comments.append(schemas.JikkyoComment(
-                time = comment_time,
-                type = position,
-                size = size,
-                color = color,
-                author = raw_jikkyo_comment['chat'].get('user_id', ''),
-                text = comment,
-            ))
-
-        return schemas.JikkyoComments(
-            is_success = True,
-            comments = jikkyo_comments,
-            detail = '過去ログコメントを取得しました。',
-        )
-
-
-    @staticmethod
-    def getCommentColor(color: str) -> str | None:
-        """
-        ニコニコの色指定を 16 進数カラーコードに置換する
-        フロントエンド側の CommentUtils.getCommentColor() を移植したもの
-
-        Args:
-            color (str): ニコニコの色指定
-
-        Returns:
-            str | None: 16 進数カラーコード
-        """
-
-        # 16進数カラーコードがそのまま入っている場合はそのまま返す
-        if re.match(r'^#[0-9A-Fa-f]{6}$', color):
-            return color
-
-        return JikkyoClient.COLOR_CODE_MAP.get(color)
-
-
-    @staticmethod
-    def getCommentPosition(position: str) -> Literal['top', 'right', 'bottom'] | None:
-        """
-        ニコニコの位置指定を DPlayer の位置指定に置換する
-        フロントエンド側の CommentUtils.getCommentPosition() を移植したもの
-
-        Args:
-            position (str): ニコニコの位置指定
-
-        Returns:
-            str | None: DPlayer の位置指定
-        """
-
-        positions: dict[str, Literal['top', 'right', 'bottom']] = {'ue': 'top', 'naka': 'right', 'shita': 'bottom'}
-        return positions.get(position)
-
-
-    @staticmethod
-    def getCommentSize(size: str) -> Literal['big', 'medium', 'small'] | None:
-        """
-        ニコニコのサイズ指定を DPlayer のサイズ指定に置換する
-        フロントエンド側の CommentUtils.getCommentSize() を移植したもの
-
-        Args:
-            size (str): ニコニコのサイズ指定
-
-        Returns:
-            str | None: DPlayer のサイズ指定
-        """
-
-        sizes: dict[str, Literal['big', 'medium', 'small']] = {'big': 'big', 'medium': 'medium', 'small': 'small'}
-        return sizes.get(size)
-
-
-    @staticmethod
-    def isSpecialCommandComment(comment: str, premium: str | None = None) -> bool:
-        """
-        コメントがニコ生の運営コマンド付きコメントかどうかを判定する
-
-        Args:
-            comment (str): コメント本文
-            premium (str | None, optional): コメントの premium フラグ
-
-        Returns:
-            bool: ニコ生の運営コマンド付きコメントなら True
-        """
-
-        if JikkyoClient.SPECIAL_COMMAND_COMMENT_PATTERN.match(comment) is None:
-            return False
-
-        # premium フラグが付与されている場合は、運営コメント (premium=3) のみを特殊コマンドとして扱う
-        if premium is not None:
-            return str(premium) == '3'
-
-        # premium フラグが欠落している場合、運営コメントかどうかを判定できないため特殊コマンドとして扱わない
-        return False
-
-
-    @staticmethod
-    def parseCommentCommand(comment_mail: str | None) -> tuple[str, Literal['top', 'right', 'bottom'], Literal['big', 'medium', 'small']]:
-        """
-        ニコニコのコメントコマンドを解析し、色・位置・サイズを取得する
-        フロントエンド側の CommentUtils.parseCommentCommand() を移植したもの
-
-        Args:
-            comment_mail (str | None): ニコニコのコメントコマンド
-
-        Returns:
-            tuple[str, str, str]: コメントの色、位置、サイズ
-        """
-
-        color = '#FFEAEA'  # 初期色
-        position = 'right'  # 初期位置
-        size = 'medium'  # 初期サイズ
-
-        if comment_mail is not None:
-            commands = comment_mail.replace('184', '').split(' ')
-            for command in commands:
-                parsed_color = JikkyoClient.getCommentColor(command)
-                parsed_position = JikkyoClient.getCommentPosition(command)
-                parsed_size = JikkyoClient.getCommentSize(command)
-                if parsed_color is not None:
-                    color = parsed_color
-                if parsed_position is not None:
-                    position = parsed_position
-                if parsed_size is not None:
-                    size = parsed_size
-
-        return color, position, size
+        return schemas.JikkyoSessionInfo(is_available = self.nicochannel_id is not None)

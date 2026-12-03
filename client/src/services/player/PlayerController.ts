@@ -19,11 +19,10 @@ import LiveDataBroadcastingManager from '@/services/player/managers/LiveDataBroa
 import LiveEventManager from '@/services/player/managers/LiveEventManager';
 import MediaSessionManager from '@/services/player/managers/MediaSessionManager';
 import PlayerManager from '@/services/player/PlayerManager';
-import Videos, { type IJikkyoComments } from '@/services/Videos';
 import useChannelsStore from '@/stores/ChannelsStore';
 import usePlayerStore from '@/stores/PlayerStore';
 import useSettingsStore, { LiveStreamingQuality, LIVE_STREAMING_QUALITIES, VideoStreamingQuality, VIDEO_STREAMING_QUALITIES } from '@/stores/SettingsStore';
-import Utils, { dayjs, PlayerUtils } from '@/utils';
+import Utils, { PlayerUtils } from '@/utils';
 
 
 // デバイスのデコーダーが自動でのデインタレースに対応しているかを取得
@@ -608,113 +607,19 @@ class PlayerController {
                 speedRate: settings_store.settings.comment_speed_rate,
                 // コメントのフォントサイズ
                 fontSize: settings_store.settings.comment_font_size,
-                // コメント送信後にコメントフォームを閉じるかどうか
-                closeCommentFormAfterSend: settings_store.settings.close_comment_form_after_sending,
             },
 
             // コメント API バックエンドの設定
             apiBackend: {
                 // コメント取得時
-                read: async (options) => {
-                    if (this.playback_mode === 'Live') {
-                        // ライブ視聴: 空の配列を返す
-                        // ライブ視聴では LiveCommentManager 側でリアルタイムにコメントを受信して直接描画するため、ここでは一旦コメント0件として認識させる
-                        options.success([]);
-                    } else {
-                        // ビデオ視聴: 過去ログコメントを取得して返す
-                        // オフライン保存では保存時点の実況コメントを読み、通常再生では従来の API を利用する
-                        let jikkyo_comments: IJikkyoComments;
-                        if (player_store.is_offline_playback === true && player_store.offline_video !== null) {
-                            const empty_jikkyo_comments: IJikkyoComments = {
-                                is_success: true,
-                                comments: [],
-                                detail: '保存時点の過去ログコメントはありません。',
-                            };
-                            try {
-                                const response = await fetch(OfflineVideos.getAssetURL(player_store.offline_video, 'jikkyo.json'));
-                                const saved_jikkyo_comments = response.ok === true ? await response.json() as unknown : null;
-
-                                // 保存データが破損していても後続のコメント変換で例外を起こさず、コメントなしで再生を続ける
-                                if (saved_jikkyo_comments !== null && typeof saved_jikkyo_comments === 'object' &&
-                                    'is_success' in saved_jikkyo_comments && typeof saved_jikkyo_comments.is_success === 'boolean' &&
-                                    'detail' in saved_jikkyo_comments && typeof saved_jikkyo_comments.detail === 'string' &&
-                                    'comments' in saved_jikkyo_comments && Array.isArray(saved_jikkyo_comments.comments) &&
-                                    saved_jikkyo_comments.comments.every(comment => comment !== null && typeof comment === 'object' &&
-                                        typeof comment.time === 'number' && ['top', 'right', 'bottom'].includes(comment.type) &&
-                                        ['big', 'medium', 'small'].includes(comment.size) && typeof comment.color === 'string' &&
-                                        typeof comment.author === 'string' && typeof comment.text === 'string')) {
-                                    jikkyo_comments = saved_jikkyo_comments as IJikkyoComments;
-                                } else {
-                                    jikkyo_comments = empty_jikkyo_comments;
-                                }
-                            } catch (error) {
-                                // 付随データの欠損でプレイヤー初期化を止めず、コメントなしの保存映像として再生を続ける
-                                console.warn('\u001b[31m[PlayerController] Failed to read the saved jikkyo comments:', error);
-                                jikkyo_comments = empty_jikkyo_comments;
-                            }
-                        } else {
-                            jikkyo_comments = await Videos.fetchVideoJikkyoComments(player_store.recorded_program.id);
-                        }
-                        if (jikkyo_comments.is_success === false) {
-                            // 取得に失敗した場合はコメントリストにエラーメッセージを表示する
-                            // ただし「この録画番組の過去ログコメントは存在しないか、現在取得中です。」の場合はエラー扱いしない
-                            player_store.video_comment_init_failed_message = jikkyo_comments.detail;
-                            if (jikkyo_comments.detail !== 'この録画番組の過去ログコメントは存在しないか、現在取得中です。') {
-                                options.error(jikkyo_comments.detail);
-                            } else {
-                                options.success([]);
-                            }
-                        } else {
-                            // 過去ログコメントを取得できているということは、recording_start_time は null ではないはず
-                            const recording_start_time = player_store.recorded_program.recorded_video.recording_start_time!;
-                            // コメントリストに取得した過去ログコメントを送る
-                            // コメ番は重複している可能性がないとも言い切れないので、別途連番を振る
-                            let count = 0;
-                            player_store.event_emitter.emit('CommentReceived', {
-                                is_initial_comments: true,
-                                comments: jikkyo_comments.comments.map((comment) => ({
-                                    id: count++,
-                                    text: comment.text,
-                                    time: Utils.apply28HourClock(dayjs(recording_start_time).add(comment.time, 'seconds').format('MM/DD HH:mm:ss')),
-                                    playback_position: comment.time,
-                                    user_id: comment.author,
-                                    premium: null,
-                                    my_post: false,
-                                })),
-                            });
-                            options.success(jikkyo_comments.comments);
-                        }
-                        // コメント表示をシーク状態に同期する
-                        // ここでシークしておかないと、DPlayer の初期化直後にシークした際にシーク位置より前のコメントが一斉に描画されてしまう
-                        this.player!.danmaku!.seek();
-                        // コメントリストもシークバーに合わせてスクロールさせておく（コメントリストコンポーネントに通知）
-                        // この時点ではまだ映像の読み込みが完了していない可能性が高いので、currentTime がまだ 0 か非数の場合は seek_seconds をそのまま使う
-                        let comment_seek_seconds = this.player!.video.currentTime;
-                        if (comment_seek_seconds === 0 || isNaN(comment_seek_seconds)) {
-                            comment_seek_seconds = seek_seconds;
-                        }
-                        await Utils.sleep(0.1);  // 仮想スクローラーの準備ができるまで少し待つ
-                        player_store.event_emitter.emit('PlaybackPositionChanged', {
-                            playback_position: comment_seek_seconds,
-                        });
-                        console.log(`\u001b[31m[PlayerController] Comment list seeking to ${comment_seek_seconds} seconds.`);
-                    }
+                // ライブ視聴では LiveCommentManager 側でリアルタイムにコメントを受信して直接描画するため、ここでは一旦コメント0件として認識させる
+                // Recordings have no comments: the only archive of past comments is a third-party service this server does not contact.
+                read: (options) => {
+                    options.success([]);
                 },
-                // コメント送信時
-                send: async (options) => {
-                    if (this.playback_mode === 'Live') {
-                        // ライブ視聴: コメントを送信する
-                        // PlayerManager に登録されているはずの LiveCommentManager を探し、コメントを送信する
-                        for (const player_manager of this.player_managers) {
-                            if (player_manager instanceof LiveCommentManager) {
-                                player_manager.sendComment(options);  // options.success() は LiveCommentManager 側で呼ばれる
-                                return;
-                            }
-                        }
-                    } else {
-                        // ビデオ視聴: 過去ログにはコメントできないのでエラーを返す
-                        options.error('録画番組にはコメントできません。');
-                    }
+                // The comment form is hidden, so nothing can be sent.
+                send: (options) => {
+                    options.error('コメントは送信できません。');
                 },
             },
 
@@ -1148,17 +1053,6 @@ class PlayerController {
         player_store.event_emitter.on('SetControlDisplayTimer', (event) => {
             this.setControlDisplayTimer(event.event, event.is_player_region_event, event.timeout_seconds);
         });
-
-        // 録画再生時のみ: UI コンポーネントから指定秒数へのシークを要求されたときのイベントハンドラーを登録する
-        // コメントリストからコメントをクリックした際などに利用される
-        if (this.playback_mode === 'Video') {
-            player_store.event_emitter.off('SeekRequest');  // SeekRequest イベントの全てのイベントハンドラーを削除
-            player_store.event_emitter.on('SeekRequest', (event) => {
-                if (this.destroyed === true || this.player === null) return;
-                this.player.seek(event.playback_position);
-                this.player.play();
-            });
-        }
 
         // プレイヤー再起動ボタンを DPlayer の UI に追加する (再生が止まった際などに利用する想定)
         // insertAdjacentHTML で .dplayer-icons-right の一番左側に配置する
@@ -1822,7 +1716,7 @@ class PlayerController {
         // ビデオ視聴時のみ実行する処理
         if (this.playback_mode === 'Video') {
 
-            // 再生位置の変更（再生の進行状況）を Comment.vue にイベントとして通知する
+            // 再生位置の変更（再生の進行状況）を Header.vue にイベントとして通知する
             this.player.on('timeupdate', () => {
                 if (!this.player || !this.player.video) {
                     return;
@@ -2323,14 +2217,6 @@ class PlayerController {
             // 万が一実行されたタイミングですでに DPlayer が破棄されていたら何もしない
             if (this.player === null) return;
 
-            // コメント入力フォームが表示されているときは実行しない
-            // タイマーを掛け直してから抜ける
-            if (this.player.template.controller.classList.contains('dplayer-controller-comment')) {
-                this.player_control_ui_hide_timer_id =
-                    window.setTimeout(player_control_ui_hide_timer, timeout_seconds * 1000);  // 3秒後に再実行
-                return;
-            }
-
             // 設定パネルが開いている間は、操作中にコントロール UI を閉じない
             // 画質や音声などの設定パネルはマウス移動やタッチ操作が止まっても、ユーザーが閉じるまで表示を続ける
             if (player_store.is_player_setting_panel_open === true) {
@@ -2458,7 +2344,6 @@ class PlayerController {
 
         // コメントの取得に失敗した際のエラーメッセージを削除
         player_store.live_comment_init_failed_message = null;
-        player_store.video_comment_init_failed_message = null;
 
         // 映像がフェードアウトするアニメーション (0.2秒) 分待ってから実行
         // この 0.2 秒の間に音量をフェードアウトさせる

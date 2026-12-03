@@ -83,7 +83,6 @@ export interface IClientSettings {
     connect_to_niconico_jikkyo: boolean;
     comment_speed_rate: number;
     comment_font_size: number;
-    close_comment_form_after_sending: boolean;
     mute_vulgar_comments: boolean;
     mute_abusive_discriminatory_prejudiced_comments: boolean;
     mute_big_size_comments: boolean;

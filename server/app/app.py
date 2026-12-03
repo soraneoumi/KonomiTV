@@ -30,7 +30,6 @@ from app.routers import (
     DataBroadcastingRouter,
     LiveStreamsRouter,
     MaintenanceRouter,
-    NiconicoRouter,
     ProgramsRouter,
     RecordingPresetsRouter,
     ReservationConditionsRouter,
@@ -80,7 +79,6 @@ app.include_router(ReservationConditionsRouter.router)
 app.include_router(RecordingPresetsRouter.router)
 app.include_router(CapturesRouter.router)
 app.include_router(DataBroadcastingRouter.router)
-app.include_router(NiconicoRouter.router)
 app.include_router(TwitterRouter.router)
 app.include_router(BlueskyRouter.router)
 app.include_router(UsersRouter.router)
@@ -89,19 +87,19 @@ app.include_router(MaintenanceRouter.router)
 app.include_router(VersionRouter.router)
 
 # CORS の設定
-## 開発環境では全てのオリジンからのリクエストを許可
-## 本番環境では app.konomi.tv 以外のオリジンからのリクエストを拒否
-CORS_ORIGINS = ['*'] if CONFIG.general.debug is True else ['https://app.konomi.tv']
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins = CORS_ORIGINS,
-    # すべての HTTP メソッドと HTTP ヘッダーを許可
-    allow_methods = ['*'],
-    allow_headers = ['*'],
-    # 録画 TS の直接再生でクライアントが Range 応答の開始位置と総ファイルサイズを検証するため必要なヘッダーを許可
-    expose_headers = ['Accept-Ranges', 'Content-Length', 'Content-Range', 'ETag', 'Last-Modified'],
-    allow_credentials = True,
-)
+## The client is served by this server, so in production every request is same-origin and no other site may call the API.
+## Only the debug mode allows all origins, for a client running on the development server's own port.
+if CONFIG.general.debug is True:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins = ['*'],
+        # すべての HTTP メソッドと HTTP ヘッダーを許可
+        allow_methods = ['*'],
+        allow_headers = ['*'],
+        # 録画 TS の直接再生でクライアントが Range 応答の開始位置と総ファイルサイズを検証するため必要なヘッダーを許可
+        expose_headers = ['Accept-Ranges', 'Content-Length', 'Content-Range', 'ETag', 'Last-Modified'],
+        allow_credentials = True,
+    )
 
 # 拡張子と MIME タイプの対照表を上書きする
 ## StaticFiles の内部動作は mimetypes.guess_type() の挙動に応じて変化する
@@ -175,24 +173,17 @@ def GetCORSHeadersForExceptionHandler(request: Request) -> dict[str, str]:
         request: FastAPI の Request オブジェクト
 
     Returns:
-        CORS ヘッダーを含む辞書。Origin が許可されていない場合は空の辞書を返す。
+        CORS ヘッダーを含む辞書。CORS を許可しない本番環境や Origin がない場合は空の辞書を返す。
     """
 
     # リクエストの Origin ヘッダーを取得
     origin = request.headers.get('Origin')
-    # CORS ヘッダーを設定
-    cors_header = ''
-    if origin is not None:
-        # 開発環境では全てのオリジンからのリクエストを許可
-        ## allow_credentials=True と Access-Control-Allow-Origin: * の組み合わせは
-        ## ブラウザにブロックされるため、リクエスト元の Origin をそのままエコーバックする
-        if CONFIG.general.debug is True:
-            cors_header = origin
-        # 本番環境では、Origin が許可されたオリジンに含まれている場合のみその Origin を返す
-        elif origin in CORS_ORIGINS:
-            cors_header = origin
-
-    return {'Access-Control-Allow-Origin': cors_header} if cors_header else {}
+    # CORS is allowed only in the debug mode, matching the middleware above
+    ## allow_credentials=True と Access-Control-Allow-Origin: * の組み合わせは
+    ## ブラウザにブロックされるため、リクエスト元の Origin をそのままエコーバックする
+    if CONFIG.general.debug is True and origin is not None:
+        return {'Access-Control-Allow-Origin': origin}
+    return {}
 
 # Internal Server Error のハンドリング
 @app.exception_handler(Exception)

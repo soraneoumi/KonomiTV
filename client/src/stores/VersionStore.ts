@@ -24,25 +24,8 @@ const useVersionStore = defineStore('version', {
         server_version(): string | null {
             return this.server_version_info?.version ?? null;
         },
-        latest_version(): string | null {
-            return this.server_version_info?.latest_version ?? null;
-        },
         is_client_develop_version(): boolean {
             return this.client_version.includes('-dev');
-        },
-        is_server_develop_version(): boolean {
-            return this.server_version?.includes('-dev') ?? false;
-        },
-        is_update_available(): boolean {
-            // もし現在のサーバーバージョンと最新のバージョンが異なるなら、アップデートが利用できると判断する
-            // 現在のサーバーバージョンが開発版 (-dev あり) で、かつ最新のバージョンがリリース版 (-dev なし) の場合も同様に表示する
-            // つまり開発版だと同じバージョンのリリース版がリリースされたときにしかアップデート通知が表示されない事になるが、ひとまずこれで…
-            if (this.server_version === null || this.latest_version === null) return false;
-            if ((this.is_server_develop_version === false && this.server_version !== this.latest_version) ||
-                (this.is_server_develop_version === true && this.server_version.replace('-dev', '') === this.latest_version)) {
-                return true;
-            }
-            return false;
         },
         is_version_mismatch(): boolean {
             if (this.server_version === null) return false;

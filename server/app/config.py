@@ -122,7 +122,6 @@ class ClientSettings(BaseModel):
     connect_to_niconico_jikkyo: bool = True
     comment_speed_rate: Annotated[float, PositiveFloat] = 1.0
     comment_font_size: Annotated[int, PositiveInt] = 34
-    close_comment_form_after_sending: bool = True
     mute_vulgar_comments: bool = True
     mute_abusive_discriminatory_prejudiced_comments: bool = True
     mute_big_size_comments: bool = True

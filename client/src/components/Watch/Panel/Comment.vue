@@ -1,5 +1,5 @@
 <template>
-    <div class="comment-container" :class="{'comment-container--video': playback_mode === 'Video'}">
+    <div class="comment-container">
         <section class="comment-header">
             <h2 class="comment-header__title">
                 <Icon class="comment-header__title-icon" icon="bi:chat-left-text-fill" height="18.5px" />
@@ -42,45 +42,15 @@
             </div>
             <div class="comment-list-cover" :class="{'comment-list-cover--display': is_comment_list_dropdown_display}"
                 @click="hideCommentListDropdown()"></div>
-            <template v-if="playback_mode === 'Live'">
-                <DynamicScroller class="comment-list" :direction="'vertical'" :items="comment_list" :min-item-size="34">
-                    <template v-slot="{item, active}">
-                    <DynamicScrollerItem :item="item" :active="active" :size-dependencies="[item.text]">
-                        <div class="comment" :class="{'comment--my-post': item.my_post}">
-                            <span class="comment__text">{{item.text}}</span>
-                            <span class="comment__time">{{item.time}}</span>
-                            <!-- なぜか @click だとスマホで発火しないので @touchend にしている -->
-                            <div class="comment__icon" v-ripple="!Utils.isTouchDevice()"
-                                @click.stop
-                                @mouseup="showCommentListDropdown($event, item)"
-                                @touchend.stop.prevent="showCommentListDropdown($event, item)">
-                                <!-- Icon コンポーネントを使うと個数が多いときに高負荷になるため、意図的に SVG を直書きしている -->
-                                <svg class="iconify iconify--fluent" width="20px" height="20px" viewBox="0 0 20 20">
-                                    <path fill="currentColor" d="M10 6.5A1.75 1.75 0 1 1 10 3a1.75 1.75 0 0 1 0 3.5ZM10 17a1.75 1.75 0 1 1 0-3.5a1.75 1.75 0 0 1 0 3.5Zm-1.75-7a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 0 0-3.5 0Z"></path>
-                                </svg>
-                            </div>
-                        </div>
-                    </DynamicScrollerItem>
-                    </template>
-                </DynamicScroller>
-            </template>
-            <template v-else>
-                <VirtuaList ref="virtua_scroller" class="comment-list" :data="comment_list" #default="{ item }">
-                    <div class="comment comment--seekable" :class="{
-                            'comment--my-post': item.my_post,
-                            'comment--touch-active': active_touch_comment_id === item.id,
-                        }"
-                        @click="seekToComment(item)"
-                        @touchstart="handleSeekableCommentTouchStart($event, item)"
-                        @touchmove="handleSeekableCommentTouchMove($event)"
-                        @touchend="handleSeekableCommentTouchEnd($event, item)"
-                        @touchcancel="handleSeekableCommentTouchCancel()">
+            <DynamicScroller class="comment-list" :direction="'vertical'" :items="comment_list" :min-item-size="34">
+                <template v-slot="{item, active}">
+                <DynamicScrollerItem :item="item" :active="active" :size-dependencies="[item.text]">
+                    <div class="comment">
                         <span class="comment__text">{{item.text}}</span>
                         <span class="comment__time">{{item.time}}</span>
                         <!-- なぜか @click だとスマホで発火しないので @touchend にしている -->
                         <div class="comment__icon" v-ripple="!Utils.isTouchDevice()"
                             @click.stop
-                            @touchstart.stop
                             @mouseup="showCommentListDropdown($event, item)"
                             @touchend.stop.prevent="showCommentListDropdown($event, item)">
                             <!-- Icon コンポーネントを使うと個数が多いときに高負荷になるため、意図的に SVG を直書きしている -->
@@ -89,8 +59,9 @@
                             </svg>
                         </div>
                     </div>
-                </VirtuaList>
-            </template>
+                </DynamicScrollerItem>
+                </template>
+            </DynamicScroller>
             <div class="comment-announce"
                 v-if="playback_mode === 'Live' && playerStore.live_comment_init_failed_message === null && comment_list.length === 0">
                 <div class="comment-announce__heading">まだコメントがありません。</div>
@@ -105,18 +76,10 @@
                     <p class="mt-0 mb-0">{{playerStore.live_comment_init_failed_message}}</p>
                 </div>
             </div>
-            <div class="comment-announce"
-                v-if="playback_mode === 'Video' && playerStore.video_comment_init_failed_message === null && comment_list.length === 0">
-                <div class="comment-announce__heading">まだコメントがありません。</div>
+            <div class="comment-announce" v-if="playback_mode === 'Video'">
+                <div class="comment-announce__heading">コメントはありません。</div>
                 <div class="comment-announce__text">
-                    <p class="mt-0 mb-0">この録画番組に対応する、ニコニコ実況の過去ログコメントを取得しています...</p>
-                </div>
-            </div>
-            <div class="comment-announce"
-                v-if="playback_mode === 'Video' && playerStore.video_comment_init_failed_message !== null && comment_list.length === 0">
-                <div class="comment-announce__heading">コメントがありません。</div>
-                <div class="comment-announce__text">
-                    <p class="mt-0 mb-0">{{playerStore.video_comment_init_failed_message}}</p>
+                    <p class="mt-0 mb-0">録画番組ではニコニコ実況のコメントを表示しません。</p>
                 </div>
             </div>
         </section>
@@ -130,7 +93,6 @@
 <script lang="ts">
 
 import { mapStores } from 'pinia';
-import { VList as VirtuaList } from 'virtua/vue';
 import { defineComponent, PropType } from 'vue';
 
 import CommentMuteSettings from '@/components/Settings/CommentMuteSettings.vue';
@@ -143,7 +105,6 @@ export default defineComponent({
     name: 'Panel-CommentTab',
     components: {
         CommentMuteSettings,
-        VirtuaList,
     },
     props: {
         playback_mode: {
@@ -180,29 +141,6 @@ export default defineComponent({
 
             // visibilitychange イベントのリスナー
             visibilitychange_listener: null as (() => void) | null,
-
-            // 録画再生時の現在の再生位置（秒）とスクロール対象のコメントのインデックス
-            current_playback_position: 0,
-            target_comment_index: 0,
-
-            // 録画コメントのタップ判定で使うタッチ開始位置
-            comment_touch_start_x: 0,
-            comment_touch_start_y: 0,
-
-            // 録画コメント上のタッチがスクロール操作に変わったかどうか
-            is_comment_touch_moved: false,
-
-            // 録画コメント上で押下中のコメント ID
-            active_touch_comment_id: null as number | null,
-
-            // VirtuaList の参照
-            virtua_scroller: null as {
-                scrollToIndex: (index: number, opts?: {
-                    align?: 'start' | 'center' | 'end' | 'nearest';
-                    smooth?: boolean;
-                    offset?: number;
-                }) => void;
-            } | null,
         };
     },
     computed: {
@@ -226,11 +164,6 @@ export default defineComponent({
         // コメントリストの要素を取得
         if (this.comment_list_element === null) {
             this.comment_list_element = document.querySelector('.comment-list')!;
-        }
-
-        // VirtuaList の参照を取得（録画再生時のみ）
-        if (this.playback_mode === 'Video') {
-            this.virtua_scroller = this.$refs.virtua_scroller as any;
         }
 
         // 現在コメントリストがユーザーイベントでスクロールされているかどうか
@@ -288,10 +221,8 @@ export default defineComponent({
                 // イベント発火時点では scrollTop の値が完全に下にスクロールされていない場合があるため、0.1秒だけ待つ
                 await Utils.sleep(0.1);
 
-                // ライブ視聴のみ: 一番下までスクロールされていたら自動スクロールに戻す
-                // ビデオ視聴時は明示的に自動スクロールボタンを押した時のみ手動スクロールを無効化する
-                if ((this.playback_mode === 'Live') &&
-                    (this.comment_list_element.scrollTop + this.comment_list_element.offsetHeight) >
+                // 一番下までスクロールされていたら自動スクロールに戻す
+                if ((this.comment_list_element.scrollTop + this.comment_list_element.offsetHeight) >
                     (this.comment_list_element.scrollHeight - 10)) {  // 一番下から 10px 以内
                     this.is_manual_scroll = false;  // 手動スクロールを無効化
                     console.log('[Comment.vue] Manual scroll is disabled because bottom of comment list is reached.');
@@ -310,23 +241,20 @@ export default defineComponent({
 
         // LiveCommentManager からコメントを受信したときのイベントハンドラーを登録
         // 非同期関数で登録することで、気持ち高速化を図る
-        // ビデオ視聴での過去ログコメントは PlayerController から直接このイベントに送信される
         this.playerStore.event_emitter.on('CommentReceived', async (event) => {
 
-            // 初回の過去コメント (最大50件) を受信したとき or 録画再生時の番組に対応するすべての過去ログコメントを受信したとき
+            // 初回の過去コメント (最大50件) を受信したとき
             if (event.is_initial_comments === true) {
 
-                // チャンネル or 録画番組が切り替わった可能性があるので、既存のコメントリストをクリア
+                // チャンネルが切り替わった可能性があるので、既存のコメントリストをクリア
                 this.comment_list = [];
 
                 // コメントリストに一括で追加
                 this.comment_list.push(...event.comments);
                 console.log(`[Comment.vue] Comment list updated. ${this.comment_list.length} comments.`);
 
-                // ライブ視聴のみ: コメントリストを一番下までスクロール
-                if (this.playback_mode === 'Live') {
-                    this.scrollCommentList(false);  // スムーズスクロールは遅いので行わない
-                }
+                // コメントリストを一番下までスクロール
+                this.scrollCommentList(false);  // スムーズスクロールは遅いので行わない
 
             // 通常のコメントを受信したとき
             } else {
@@ -350,24 +278,12 @@ export default defineComponent({
                 this.comment_list.push(...event.comments);
 
                 // コメントリストを一番下までスクロール
-                // ビデオ視聴では is_initial_comments が true のイベントしか送られてこないので、そもそも実行されない
                 this.scrollCommentList(false);  // スムーズスクロールは遅いので行わない
             }
         });
 
         // ライブ視聴のみ登録されるイベントリスナー
         if (this.playback_mode === 'Live') {
-
-            // LiveCommentManager からコメントの送信完了イベントを受信したときのイベントハンドラーを登録
-            this.playerStore.event_emitter.on('CommentSendCompleted', async (event) => {
-
-                // 送信した自分のコメントをコメントリストに追加
-                this.comment_list.push(event.comment);
-
-                // コメントリストを一番下までスクロール
-                // ビデオ視聴ではコメントを送信できないので、そもそも実行されない
-                this.scrollCommentList(false);  // スムーズスクロールは遅いので行わない
-            });
 
             // タブが表示状態になったときのイベントハンドラーを登録
             this.visibilitychange_listener = () => {
@@ -390,21 +306,6 @@ export default defineComponent({
             };
             document.addEventListener('visibilitychange', this.visibilitychange_listener);
         }
-
-        // 録画再生時のみ登録されるイベントリスナー
-        if (this.playback_mode === 'Video') {
-
-            // PlaybackPositionChanged イベントに応答する
-            console.log('[Comment.vue] Setting up PlaybackPositionChanged event listener.');
-            this.playerStore.event_emitter.on('PlaybackPositionChanged', (payload) => {
-                // 現在再生位置を更新
-                this.current_playback_position = payload.playback_position;
-                // 手動スクロールが行われていなければ自動スクロール実行
-                if (this.is_manual_scroll === false) {
-                    this.scrollPlaybackComment(false);  // スムーズスクロールは遅いので行わない
-                }
-            });
-        }
     },
     // 終了前に実行
     beforeUnmount() {
@@ -417,14 +318,8 @@ export default defineComponent({
             this.visibilitychange_listener = null;
         }
 
-        // LiveCommentManager / PlayerController からのイベントハンドラーを削除
+        // LiveCommentManager からのイベントハンドラーを削除
         this.playerStore.event_emitter.off('CommentReceived');  // CommentReceived イベントの全てのイベントハンドラーを削除
-        if (this.playback_mode === 'Live') {
-            this.playerStore.event_emitter.off('CommentSendCompleted');  // CommentSendCompleted イベントの全てのイベントハンドラーを削除
-        }
-        if (this.playback_mode === 'Video') {
-            this.playerStore.event_emitter.off('PlaybackPositionChanged');
-        }
 
         // コメントリストをクリア
         this.comment_list = [];
@@ -525,144 +420,6 @@ export default defineComponent({
         },
 
         /**
-         * 録画再生時、現在の再生位置に対応するコメントまでスクロールする
-         * @param smooth スムーズスクロールを有効にするか
-         */
-        async scrollPlaybackComment(smooth: boolean = false): Promise<void> {
-            if (!this.virtua_scroller) {
-                console.log('[Comment.vue] VirtuaList reference is not available.');
-                return;
-            }
-
-            // ドロップダウンメニュー表示中なら手動スクロールモードに設定
-            if (this.is_comment_list_dropdown_display === true) {
-                this.is_manual_scroll = true;
-                console.log('[Comment.vue] Manual scroll is enabled because dropdown menu is displayed.');
-            }
-
-            // ユーザーによる手動操作中の場合は何もしない
-            if (this.is_manual_scroll === true) {
-                return;
-            }
-
-            // コメントリストが現在表示されていない時は何もしない
-            if (this.playerStore.video_panel_active_tab !== 'Comment') {
-                return;
-            }
-
-            // 再生位置に対応するコメントのインデックスを算出する
-            let target_index = -1;
-            for (let i = 0; i < this.comment_list.length; i++) {
-                const comment = this.comment_list[i];
-                // 各コメントの playback_position はコメント投稿時の再生位置（秒）である前提
-                if (comment.playback_position <= this.current_playback_position) {
-                    target_index = i;
-                } else {
-                    break;
-                }
-            }
-
-            // ターゲットのコメントのインデックスが変更されていない時は実行しない (smooth: false のみ)
-            if (target_index === this.target_comment_index && smooth === false) {
-                return;
-            }
-
-            // 自動スクロール中のフラグを立てる
-            this.is_auto_scrolling = true;
-
-            // VirtuaList の scrollToIndex API を呼び出し、指定インデックスへスクロール
-            if (target_index !== -1) {
-                this.virtua_scroller.scrollToIndex(target_index, {
-                    align: 'end',  // スクロール位置をコメントの下部に合わせる
-                    smooth: smooth,
-                    offset: -3,  // コメントの下部に合わせるため、-3px だけ上にずらす
-                });
-                // ターゲットのコメントのインデックスを更新
-                this.target_comment_index = target_index;
-            }
-
-            // 0.1 秒待つ（重要）
-            await Utils.sleep(0.1);
-
-            // 自動スクロール中のフラグを降ろす
-            this.is_auto_scrolling = false;
-        },
-
-        /**
-         * 録画再生時、コメントをクリックしてその再生位置までシークする
-         * @param comment クリックされたコメント
-         */
-        seekToComment(comment: ICommentData): void {
-            if (this.playback_mode !== 'Video') return;
-            if (comment.playback_position === undefined) return;
-            this.playerStore.event_emitter.emit('SeekRequest', {
-                playback_position: comment.playback_position,
-            });
-        },
-
-        /**
-         * 録画コメントのタップ開始位置を記録する
-         * @param event タッチ開始イベント
-         * @param comment タップされたコメント
-         */
-        handleSeekableCommentTouchStart(event: TouchEvent, comment: ICommentData): void {
-            const touch = event.changedTouches.item(0);
-            if (touch === null) return;
-
-            // タップとスクロールを指の移動量で判定するため、開始位置だけを保存
-            this.comment_touch_start_x = touch.clientX;
-            this.comment_touch_start_y = touch.clientY;
-            this.is_comment_touch_moved = false;
-
-            // スマホにはホバーがないため、押下中だけ PC のホバーと同じ色で反応を返す
-            this.active_touch_comment_id = comment.id;
-        },
-
-        /**
-         * 録画コメント上のタッチ移動をスクロール操作として記録する
-         * @param event タッチ移動イベント
-         */
-        handleSeekableCommentTouchMove(event: TouchEvent): void {
-            const touch = event.changedTouches.item(0);
-            if (touch === null) return;
-
-            // 指先の微小なブレはタップとして扱い、リストを読むためのスクロールだけを除外
-            const touch_move_threshold = 8;
-            const touch_move_x = Math.abs(touch.clientX - this.comment_touch_start_x);
-            const touch_move_y = Math.abs(touch.clientY - this.comment_touch_start_y);
-            if (touch_move_x > touch_move_threshold || touch_move_y > touch_move_threshold) {
-                this.is_comment_touch_moved = true;
-                this.active_touch_comment_id = null;
-            }
-        },
-
-        /**
-         * 録画コメントのタップで当該再生位置へシークする
-         * @param event タッチ終了イベント
-         * @param comment タップされたコメント
-         */
-        handleSeekableCommentTouchEnd(event: TouchEvent, comment: ICommentData): void {
-            this.active_touch_comment_id = null;
-
-            // スマホでは touchend 後に合成 click が続くことがあるため、スクロール操作でも必ず抑止
-            event.preventDefault();
-
-            // スクロール後の指離しはタップ扱いにせず、意図しないシークを避ける
-            if (this.is_comment_touch_moved === true) {
-                return;
-            }
-
-            this.seekToComment(comment);
-        },
-
-        /**
-         * 録画コメント上のタッチ中断時に押下中の表示を解除する
-         */
-        handleSeekableCommentTouchCancel(): void {
-            this.active_touch_comment_id = null;
-        },
-
-        /**
          * 自動スクロールボタンがクリックされたときの処理
          */
         handleAutoScrollButtonClick(): void {
@@ -671,13 +428,8 @@ export default defineComponent({
             this.is_manual_scroll = false;
             console.log('[Comment.vue] Manual scroll is disabled because Auto-scroll button clicked.');
 
-            // playback_mode に応じたスクロール処理の呼び出し
             // 明示的に自動スクロールボタンが押されたときはスムーズスクロールを行う
-            if (this.playback_mode === 'Live') {
-                this.scrollCommentList(true);
-            } else if (this.playback_mode === 'Video') {
-                this.scrollPlaybackComment(true);
-            }
+            this.scrollCommentList(true);
         },
     }
 });
@@ -688,11 +440,6 @@ export default defineComponent({
 .comment-container {
     display: flex;
     flex-direction: column;
-    &--video {
-        // 録画再生時は Virtua の仮想スクローラーと content-visibility の相性が悪いっぽいので、
-        // 一律で content-visibility: visible を設定
-        content-visibility: visible !important;
-    }
 
     .comment-header {
         display: flex;
@@ -842,21 +589,6 @@ export default defineComponent({
                 min-height: 28px;
                 padding-top: 6px;
                 word-break: break-word;
-                &--seekable {
-                    cursor: pointer;
-                    transition: color 0.15s ease;
-                    @media (hover: hover) {
-                        &:hover {
-                            color: rgb(var(--v-theme-primary));
-                        }
-                    }
-                }
-                &--touch-active {
-                    color: rgb(var(--v-theme-primary));
-                }
-                &--my-post {
-                    color: rgb(var(--v-theme-secondary-lighten-2));
-                }
 
                 &__text {
                     font-size: 13px;

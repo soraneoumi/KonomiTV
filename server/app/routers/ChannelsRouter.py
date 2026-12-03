@@ -10,7 +10,6 @@ import anyio
 import httpx2 as httpx
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from fastapi.responses import FileResponse, Response
-from fastapi.security.utils import get_authorization_scheme_param
 from sse_starlette.sse import EventSourceResponse
 from tortoise import connections
 
@@ -18,7 +17,6 @@ from app import logging, schemas
 from app.config import Config
 from app.constants import HTTPX_CLIENT, JST, LOGO_DIR, VERSION
 from app.models.Channel import Channel
-from app.routers.UsersRouter import GetCurrentUser
 from app.streams.LiveStream import LiveStream
 from app.utils import GetMirakurunAPIEndpointURL, ParseDatetimeStringToJST
 from app.utils.edcb.CtrlCmdUtil import CtrlCmdUtil
@@ -533,34 +531,17 @@ async def ChannelLogoAPI(
 @router.get(
     '/{channel_id}/jikkyo',
     summary = 'ニコニコ実況セッション情報 API',
-    response_description = 'ニコニコ実況のコメントの有無と、コメント投稿用の視聴セッションの情報。',
+    response_description = 'ニコニコ実況のコメントの有無。',
     response_model = schemas.JikkyoSessionInfo,
 )
 async def ChannelJikkyoSessionInfoAPI(
-    request: Request,
     channel: Annotated[Channel, Depends(GetChannel)],
 ):
     """
-    指定されたチャンネルにニコニコ実況のコメントがあるかどうかと、ログイン中のユーザーがコメントを投稿するための視聴セッションの情報を取得する。
+    指定されたチャンネルにニコニコ実況のコメントがあるかどうかを取得する。
     """
 
-    # もし Authorization ヘッダーがあるなら、ログイン中のユーザーアカウントを取得する
-    current_user = None
-    if request.headers.get('Authorization') is not None:
-
-        # JWT アクセストークンを取得
-        _, user_access_token = get_authorization_scheme_param(request.headers.get('Authorization'))
-
-        # アクセストークンに紐づくユーザーアカウントを取得
-        ## もともとバリデーション用なので HTTPException が送出されるが、ここではエラーにする必要はないのでパス
-        try:
-            current_user = await GetCurrentUser(token=user_access_token)
-        except HTTPException:
-            pass
-
-    # ニコニコ実況のセッション情報を取得する
-    jikkyo_client = JikkyoClient(channel.network_id, channel.service_id)
-    return await jikkyo_client.fetchSessionInfo(current_user)
+    return JikkyoClient(channel.network_id, channel.service_id).fetchSessionInfo()
 
 
 @router.get(

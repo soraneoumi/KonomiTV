@@ -297,25 +297,6 @@ export default class Utils {
 
 
     /**
-     * OAuth 連携時のポップアップを画面中央に表示するための windowFeatures 文字列を取得する
-     * ref: https://qiita.com/catatsuy/items/babce8726ea78f5d25b1
-     * @returns window.open() で使う windowFeatures 文字列
-     */
-    static getWindowFeatures(): string {
-
-        // ポップアップウインドウのサイズ
-        const popupSizeWidth = 650;
-        const popupSizeHeight = window.screen.height >= 800 ? 800 : window.screen.height - 100;
-
-        // ポップアップウインドウの位置
-        const posTop = (window.screen.height - popupSizeHeight) / 2;
-        const posLeft = (window.screen.width - popupSizeWidth) / 2;
-
-        return `toolbar=0,status=0,top=${posTop},left=${posLeft},width=${popupSizeWidth},height=${popupSizeHeight},modal=yes,alwaysRaised=yes`;
-    }
-
-
-    /**
      * 現在フォーカスを持っている要素に指定された CSS クラスが付与されているか
      * @param class_name 存在を確認する CSS クラス名
      * @returns document.activeElement が class_name で指定したクラスを持っているかどうか

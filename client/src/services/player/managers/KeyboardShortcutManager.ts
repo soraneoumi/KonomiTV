@@ -295,15 +295,6 @@ class KeyboardShortcutManager implements PlayerManager {
                 comment_capture_button_element.click();
             }},
 
-            // M: ライブ視聴: コメント入力フォームにフォーカスする
-            // ビデオ視聴ではコメント送信自体ができないため有効化しない
-            {mode: 'Live', key: 'KeyM', repeat: false, ctrl: false, shift: false, alt: false, handler: () => {
-                this.player.controller.show();
-                this.player.comment!.show();
-                player_store.event_emitter.emit('SetControlDisplayTimer', {});
-                window.setTimeout(() => this.player.template.commentInput.focus(), 100);
-            }},
-
             // ***** パネル *****
 
             // P: パネルの表示切り替え
@@ -514,27 +505,6 @@ class KeyboardShortcutManager implements PlayerManager {
                 }
             }
 
-            // Ctrl + M: (ライブ視聴のみ) コメント入力フォームを閉じる
-            // コメント入力フォームが表示されているときのみ有効
-            // コメント入力フォームにフォーカスが当たっている場合も実行する
-            if ((this.playback_mode === 'Live') &&
-                (event.code === 'KeyM') &&
-                (is_repeat === false) &&
-                (is_ctrl_or_cmd_pressed === true) &&
-                (is_shift_pressed === false) &&
-                (is_alt_pressed === false) &&
-                (this.player.template.controller.classList.contains('dplayer-controller-comment')) &&
-                (is_form_focused === false || document.activeElement === this.player.template.commentInput)) {
-
-                // コメント入力フォームを閉じる
-                this.player.comment!.hide();
-
-                // 既定のキーボードショートカットイベントをキャンセルして終了
-                event.preventDefault();
-                event.stopPropagation();
-                return;
-            }
-
             // Ctrl + Enter: ツイートを送信する (Shift + Enter は間違えたとき用の隠し機能)
             // パネルが表示されていて、かつパネルで Twitter タブが表示されているときのみ有効
             // ツイート入力フォームにフォーカスが当たっている場合も実行する
@@ -734,11 +704,6 @@ class KeyboardShortcutManager implements PlayerManager {
 
                     // Enterキー: 現在フォーカスされているキャプチャを拡大表示する/拡大表示を閉じる
                     if (event.code === 'Enter') {
-
-                        // Enter キーの押下がプレイヤー側のコメント送信由来のイベントの場合は実行しない
-                        // コメントを送信するとコメント入力フォームへのフォーカスが即座に外れるため、is_form_focused === false の条件をすり抜けてしまう
-                        // そのため、event.target がコメント入力フォームの場合は実行しないようにする
-                        if (event.target === this.player.template.commentInput) return true;
 
                         // すでにモーダルが開かれている場合は、どのキャプチャが拡大表示されているかに関わらず閉じる
                         if (player_store.twitter_zoom_capture_modal === true) {

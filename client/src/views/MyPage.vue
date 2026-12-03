@@ -36,11 +36,10 @@
                         <span class="ml-4">視聴履歴</span>
                     </v-btn>
                     <v-btn variant="flat" class="settings-navigation__button settings-navigation__button--version mt-3"
-                        :class="{'settings-navigation__button--version-highlight': versionStore.is_update_available}"
                         href="https://github.com/tsukumijima/KonomiTV" target="_blank">
                         <Icon icon="fluent:info-20-regular" width="26px" />
                         <span class="ml-4">
-                            version {{versionStore.client_version}}{{versionStore.is_update_available ? ' (Update Available)' : ''}}
+                            version {{versionStore.client_version}}
                         </span>
                     </v-btn>
                 </nav>
@@ -105,9 +104,6 @@ onMounted(async () => {
                 display: none;
                 @include smartphone-vertical {
                     display: flex;
-                }
-                &-highlight {
-                    color: rgb(var(--v-theme-secondary-lighten-1)) !important;
                 }
             }
         }
